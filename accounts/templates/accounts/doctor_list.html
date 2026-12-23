@@ -1,7 +1,7 @@
 {% extends 'accounts/base_auth.html' %}
 {% load static %}
 
-{% block title %}پزشکان | دکتریار{% endblock %}
+{% block title %}پزشکان | وب‌دکتر{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'accounts/css/doctors.css' %}">
@@ -42,7 +42,7 @@
     </form>
 
     <div class="directory-toolbar">
-        <div><h2>پزشکان دکتریار</h2><p>برای مشاهده اطلاعات و زمان‌های حضور، پروفایل پزشک را باز کن.</p></div>
+        <div><h2>پزشکان وب‌دکتر</h2><p>برای مشاهده اطلاعات و زمان‌های حضور، پروفایل پزشک را باز کن.</p></div>
         <a class="workflow-text-link" href="{% url 'bookings:patient_appointments' %}">نوبت‌های من</a>
     </div>
 
@@ -52,7 +52,7 @@
                 <article class="doctor-card">
                     <div class="doctor-card-top">
                         <div class="doctor-avatar" aria-hidden="true">{{ doctor.user.first_name|slice:":1" }}{{ doctor.user.last_name|slice:":1" }}</div>
-                        <span class="doctor-label">پزشک دکتریار</span>
+                        <span class="doctor-label">پزشک وب‌دکتر</span>
                     </div>
                     <div class="doctor-information">
                         <h3>دکتر {{ doctor.user.get_full_name|default:doctor.user.username }}</h3>

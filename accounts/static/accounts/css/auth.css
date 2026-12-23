@@ -201,3 +201,42 @@ a:hover { color: var(--primary-dark); }
 @media (max-width: 520px) {
     .header-notifications { padding: 7px 9px; gap: 5px; font-size: 11px; }
 }
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.brand-logo {
+    width: 54px;
+    height: 54px;
+    object-fit: contain;
+    display: block;
+    flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+    .brand-logo {
+        width: 44px;
+        height: 44px;
+    }
+}
+
+/* Phase 3: remember-me option on the login form */
+.remember-me {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 4px 0 16px;
+    color: #52616b;
+    font-size: 0.92rem;
+    cursor: pointer;
+}
+
+.remember-me input {
+    width: 16px;
+    height: 16px;
+    accent-color: #087f78;
+    cursor: pointer;
+}

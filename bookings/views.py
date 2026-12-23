@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 
 from django.contrib import messages
@@ -12,42 +13,40 @@ from accounts.models import Doctor, Patient
 from .forms import AppointmentBookingForm, DoctorScheduleForm
 from .models import Appointment, AppointmentNotification, DoctorSchedule
 
+logger = logging.getLogger('webdoctor.bookings')
+
 
 def _doctor_for_user(user):
     return get_object_or_404(
-        Doctor.objects.filter(user__is_active=True).select_related("user", "clinic"),
+        Doctor.objects.active().with_profile(),
         user=user,
     )
 
 
 def _patient_for_user(user):
     return get_object_or_404(
-        Patient.objects.select_related("user"),
+        Patient.objects.with_user(),
         user=user,
     )
 
 
 def _appointments_for_patient(patient):
-    return Appointment.objects.filter(patient=patient).select_related(
-        "doctor__user", "doctor__clinic", "patient__user"
-    )
+    return Appointment.objects.for_patient(patient)
 
 
 def _appointments_for_doctor(doctor):
-    return Appointment.objects.filter(doctor=doctor).select_related(
-        "doctor__user", "doctor__clinic", "patient__user"
-    )
+    return Appointment.objects.for_doctor(doctor)
 
 
 @login_required
 def create_appointment(request, doctor_id):
     """Let an authenticated patient request one of a doctor's published free slots."""
     doctor = get_object_or_404(
-        Doctor.objects.filter(user__is_active=True).select_related("user", "clinic"),
+        Doctor.objects.active().with_profile(),
         pk=doctor_id,
     )
 
-    patient = Patient.objects.filter(user=request.user).select_related("user").first()
+    patient = Patient.objects.for_user(request.user).with_user().first()
     if patient is None:
         messages.error(request, "رزرو نوبت فقط با حساب کاربری بیمار امکان‌پذیر است.")
         if Doctor.objects.filter(user=request.user).exists():
@@ -70,6 +69,10 @@ def create_appointment(request, doctor_id):
                     "این زمان همین الان توسط شخص دیگری رزرو شد. لطفاً زمان دیگری انتخاب کنید.",
                 )
             else:
+                logger.info(
+                    "Appointment requested; appointment_id=%s doctor_id=%s patient_id=%s",
+                    appointment.pk, doctor.pk, patient.pk,
+                )
                 messages.success(request, "درخواست نوبت شما با موفقیت ثبت شد.")
                 return redirect("bookings:success", appointment_id=appointment.pk)
     else:
@@ -144,6 +147,10 @@ def cancel_patient_appointment(request, appointment_id):
             return redirect("bookings:patient_appointments")
         appointment.status = "CANCELLED"
         appointment.save(update_fields=["status"])
+        logger.info(
+            "Appointment cancelled; appointment_id=%s patient_id=%s",
+            appointment.pk, patient.pk,
+        )
         messages.success(request, "نوبت با موفقیت لغو شد و زمان آن دوباره آزاد است.")
 
     return redirect("bookings:patient_appointments")
@@ -180,6 +187,7 @@ def doctor_schedule(request):
             schedule = form.save(commit=False)
             schedule.doctor = doctor
             schedule.save()
+            logger.info("Doctor schedule created; schedule_id=%s doctor_id=%s", schedule.pk, doctor.pk)
             messages.success(request, "برنامه حضور با موفقیت ثبت شد.")
             return redirect("bookings:doctor_schedule")
     else:
@@ -199,7 +207,9 @@ def delete_doctor_schedule(request, schedule_id):
     """Delete a schedule only when it belongs to the logged-in doctor."""
     doctor = _doctor_for_user(request.user)
     schedule = get_object_or_404(DoctorSchedule, pk=schedule_id, doctor=doctor)
+    schedule_id_value = schedule.pk
     schedule.delete()
+    logger.info("Doctor schedule deleted; schedule_id=%s doctor_id=%s", schedule_id_value, doctor.pk)
     messages.success(request, "بازه حضور حذف شد.")
     return redirect("bookings:doctor_schedule")
 
@@ -249,6 +259,7 @@ def confirm_doctor_appointment(request, appointment_id):
                 f"{appointment.appointment_time:%H:%M} را تأیید کرد."
             ),
         )
+        logger.info("Appointment confirmed; appointment_id=%s doctor_id=%s", appointment.pk, doctor.pk)
         messages.success(request, "نوبت با موفقیت تأیید شد و اعلان آن برای بیمار ثبت شد.")
     else:
         messages.warning(request, "این درخواست قبلاً بررسی شده و دیگر در انتظار تأیید نیست.")
@@ -288,6 +299,7 @@ def reject_doctor_appointment(request, appointment_id):
                 "می‌توانید زمان دیگری را انتخاب کنید."
             ),
         )
+        logger.info("Appointment rejected; appointment_id=%s doctor_id=%s", appointment.pk, doctor.pk)
         messages.success(request, "درخواست رد شد و اعلان آن برای بیمار ثبت شد.")
     else:
         messages.warning(request, "این درخواست قبلاً بررسی شده و دیگر در انتظار تأیید نیست.")
@@ -298,16 +310,16 @@ def reject_doctor_appointment(request, appointment_id):
 @login_required
 def patient_notifications(request):
     """Show only in-site notifications belonging to the logged-in patient."""
-    patient_exists = Patient.objects.filter(user=request.user).exists()
+    patient_exists = Patient.objects.for_user(request.user).exists()
     if not patient_exists:
         messages.error(request, "این بخش فقط برای حساب‌های بیمار در دسترس است.")
         if Doctor.objects.filter(user=request.user).exists():
             return redirect("bookings:doctor_dashboard")
         return redirect("accounts:login")
 
-    notifications = AppointmentNotification.objects.filter(
-        recipient=request.user
-    ).select_related("appointment__doctor__user").order_by("-created_at")
+    notifications = AppointmentNotification.objects.for_recipient(
+        request.user
+    ).select_related("appointment__doctor__user")
     return render(
         request,
         "bookings/patient_notifications.html",
@@ -327,4 +339,5 @@ def open_patient_notification(request, notification_id):
     if not notification.is_read:
         notification.is_read = True
         notification.save(update_fields=["is_read"])
+        logger.info("Patient notification read; notification_id=%s user_id=%s", notification.pk, request.user.pk)
     return redirect("bookings:success", appointment_id=notification.appointment_id)

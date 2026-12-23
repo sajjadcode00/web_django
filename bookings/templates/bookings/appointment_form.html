@@ -1,6 +1,6 @@
 {% extends 'accounts/base_auth.html' %}
 {% load static %}
-{% block title %}رزرو نوبت | دکتریار{% endblock %}
+{% block title %}رزرو نوبت | وب‌دکتر{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'accounts/css/doctors.css' %}">
 <link rel="stylesheet" href="{% static 'accounts/css/doctor_detail.css' %}">
@@ -12,7 +12,7 @@
     <a class="booking-back-link" href="{% url 'accounts:doctor_detail' doctor.id %}">→ بازگشت به پروفایل پزشک</a>
     <div class="booking-layout">
         <aside class="booking-doctor-card">
-            <span class="booking-card-kicker">رزرو آنلاین دکتریار</span>
+            <span class="booking-card-kicker">رزرو آنلاین وب‌دکتر</span>
             <div class="booking-doctor-avatar" aria-hidden="true">{{ doctor.user.first_name|slice:":1" }}{{ doctor.user.last_name|slice:":1" }}</div>
             <h2>دکتر {{ doctor.user.get_full_name|default:doctor.user.username }}</h2>
             <span class="booking-doctor-specialty">{{ doctor.specialty }}</span>

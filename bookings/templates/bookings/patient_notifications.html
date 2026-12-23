@@ -1,13 +1,13 @@
 {% extends 'accounts/base_auth.html' %}
 {% load static %}
-{% block title %}اعلانات | دکتریار{% endblock %}
+{% block title %}اعلانات | وب‌دکتر{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'accounts/css/workflows.css' %}">{% endblock %}
 {% block content %}
 <section class="workflow-page">
     <a class="workflow-back-link" href="{% url 'bookings:patient_appointments' %}">→ بازگشت به نوبت‌های من</a>
     <header class="workflow-page-heading">
         <div>
-            <span class="workflow-eyebrow">پیام‌های دکتریار</span>
+            <span class="workflow-eyebrow">پیام‌های وب‌دکتر</span>
             <h1>اعلانات</h1>
             <p>نتیجه بررسی درخواست‌های نوبت شما در این بخش نمایش داده می‌شود.</p>
         </div>

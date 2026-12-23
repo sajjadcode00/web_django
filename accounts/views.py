@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
@@ -5,6 +7,7 @@ from django.contrib.auth.views import LoginView
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import (
@@ -14,6 +17,8 @@ from .forms import (
 )
 from .models import Doctor, Patient
 
+logger = logging.getLogger('webdoctor.accounts')
+
 
 class AccountLoginView(LoginView):
     """Shared login form that redirects doctors and patients to their own workspace."""
@@ -21,6 +26,20 @@ class AccountLoginView(LoginView):
     template_name = "accounts/login.html"
     authentication_form = AccountAuthenticationForm
     redirect_authenticated_user = True
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if self.request.POST.get("remember_me") == "on":
+            self.request.session.set_expiry(60 * 60 * 24 * 14)
+        else:
+            self.request.session.set_expiry(0)
+        self.request.session["last_activity"] = timezone.now().timestamp()
+        logger.info("User login succeeded; user_id=%s", self.request.user.pk)
+        return response
+
+    def form_invalid(self, form):
+        logger.warning("User login failed")
+        return super().form_invalid(form)
 
     def get_success_url(self):
         requested_url = self.get_redirect_url()
@@ -53,7 +72,8 @@ def register(request):
     if request.method == "POST":
         form = PatientRegistrationForm(request.POST)
         if form.is_valid():
-            form.save()
+            user = form.save()
+            logger.info("Patient registration succeeded; user_id=%s", user.pk)
             messages.success(
                 request,
                 "ثبت‌نام شما با موفقیت انجام شد. حالا با نام کاربری و رمز عبورتان وارد شوید.",
@@ -73,7 +93,8 @@ def doctor_register(request):
     if request.method == "POST":
         form = DoctorRegistrationForm(request.POST)
         if form.is_valid():
-            form.save()
+            user = form.save()
+            logger.info("Doctor registration submitted; user_id=%s", user.pk)
             messages.success(
                 request,
                 "درخواست ثبت‌نام پزشک دریافت شد. پس از بررسی اطلاعات و فعال‌سازی حساب توسط مدیر، امکان ورود خواهید داشت.",
@@ -88,7 +109,9 @@ def doctor_register(request):
 @require_POST
 def logout_view(request):
     """Log out the current user using a CSRF-protected POST request."""
+    user_id = request.user.pk if request.user.is_authenticated else None
     logout(request)
+    logger.info("User logged out; user_id=%s", user_id)
     messages.success(request, "با موفقیت از حساب کاربری خارج شدید.")
     return redirect("accounts:login")
 
@@ -104,7 +127,7 @@ def dashboard(request):
 @login_required
 def doctor_list(request):
     """Display active doctors with optional name and specialty search filters."""
-    doctors = Doctor.objects.filter(user__is_active=True).select_related("user", "clinic")
+    doctors = Doctor.objects.active().with_profile()
     search_query = request.GET.get("q", "").strip()
     selected_specialty = request.GET.get("specialty", "").strip()
 
@@ -121,7 +144,7 @@ def doctor_list(request):
 
     doctors = doctors.order_by("user__last_name", "user__first_name")
     specialties = (
-        Doctor.objects.filter(user__is_active=True)
+        Doctor.objects.active()
         .order_by()
         .values_list("specialty", flat=True)
         .distinct()
@@ -144,11 +167,11 @@ def doctor_list(request):
 def doctor_detail(request, doctor_id):
     """Show the profile of an active doctor."""
     doctor = get_object_or_404(
-        Doctor.objects.filter(user__is_active=True).select_related("user", "clinic"),
+        Doctor.objects.active().with_profile(),
         pk=doctor_id,
     )
     return render(
         request,
         "accounts/doctor_detail.html",
-        {"doctor": doctor, "is_patient": Patient.objects.filter(user=request.user).exists()},
+        {"doctor": doctor, "is_patient": Patient.objects.for_user(request.user).exists()},
     )

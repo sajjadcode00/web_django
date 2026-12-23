@@ -76,6 +76,26 @@ class DoctorSchedule(models.Model):
         return f"{self.doctor} | {weekday_label} | {self.start_time:%H:%M}-{self.end_time:%H:%M}"
 
 
+class AppointmentQuerySet(models.QuerySet):
+    def active(self):
+        """Appointments that still occupy a doctor's time slot."""
+        return self.filter(status__in=("PENDING", "CONFIRMED"))
+
+    def for_patient(self, patient):
+        return self.filter(patient=patient).select_related(
+            "doctor__user", "doctor__clinic", "patient__user"
+        )
+
+    def for_doctor(self, doctor):
+        return self.filter(doctor=doctor).select_related(
+            "doctor__user", "doctor__clinic", "patient__user"
+        )
+
+
+class AppointmentManager(models.Manager.from_queryset(AppointmentQuerySet)):
+    pass
+
+
 class Appointment(models.Model):
     STATUS_CHOICES = [
         ("PENDING", "در انتظار تأیید"),
@@ -91,6 +111,8 @@ class Appointment(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="PENDING")
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = AppointmentManager()
+
     class Meta:
         ordering = ("appointment_date", "appointment_time")
         constraints = [
@@ -105,6 +127,20 @@ class Appointment(models.Model):
         patient_name = self.patient.user.get_full_name().strip() or self.patient.user.username
         doctor_name = self.doctor.user.get_full_name().strip() or self.doctor.user.username
         return f"نوبت {patient_name} با دکتر {doctor_name} در {self.appointment_date}"
+
+
+class AppointmentNotificationQuerySet(models.QuerySet):
+    def unread(self):
+        return self.filter(is_read=False)
+
+    def for_recipient(self, user):
+        return self.filter(recipient=user)
+
+
+class AppointmentNotificationManager(
+    models.Manager.from_queryset(AppointmentNotificationQuerySet)
+):
+    pass
 
 
 class AppointmentNotification(models.Model):
@@ -129,6 +165,8 @@ class AppointmentNotification(models.Model):
     message = models.TextField()
     is_read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = AppointmentNotificationManager()
 
     class Meta:
         ordering = ("-created_at",)

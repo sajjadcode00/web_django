@@ -1,6 +1,6 @@
 {% extends 'accounts/base_auth.html' %}
 
-{% block title %}ورود به حساب | دکتریار{% endblock %}
+{% block title %}ورود به حساب | وب‌دکتر{% endblock %}
 
 {% block content %}
 <section class="auth-layout">
@@ -39,6 +39,10 @@
                     {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
                 </div>
             {% endfor %}
+            <label class="remember-me">
+                <input type="checkbox" name="remember_me">
+                <span>مرا به خاطر بسپار (۱۴ روز)</span>
+            </label>
             {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
             <button type="submit" class="primary-button">ورود به حساب <span aria-hidden="true">←</span></button>
         </form>

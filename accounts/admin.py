@@ -1,7 +1,11 @@
+import logging
+
 from django.contrib import admin
 from django.contrib.auth.models import User
 
 from .models import Doctor, Patient
+
+logger = logging.getLogger('webdoctor.admin')
 
 
 @admin.register(Doctor)
@@ -29,12 +33,14 @@ class DoctorAdmin(admin.ModelAdmin):
     def activate_doctor_accounts(self, request, queryset):
         user_ids = queryset.values_list("user_id", flat=True)
         updated = User.objects.filter(pk__in=user_ids).update(is_active=True)
+        logger.info("Admin activated doctor accounts; count=%s admin_user_id=%s", updated, request.user.pk)
         self.message_user(request, f"تعداد {updated} حساب پزشک فعال شد.")
 
     @admin.action(description="غیرفعال‌سازی حساب پزشکان انتخاب‌شده")
     def deactivate_doctor_accounts(self, request, queryset):
         user_ids = queryset.values_list("user_id", flat=True)
         updated = User.objects.filter(pk__in=user_ids).update(is_active=False)
+        logger.warning("Admin deactivated doctor accounts; count=%s admin_user_id=%s", updated, request.user.pk)
         self.message_user(request, f"تعداد {updated} حساب پزشک غیرفعال شد.")
 
 

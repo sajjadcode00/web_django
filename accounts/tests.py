@@ -373,3 +373,70 @@ class DoctorAdminApprovalTests(TestCase):
         self.doctor.user.refresh_from_db()
         self.assertTrue(self.doctor.user.is_active)
         self.assertEqual(response.status_code, 200)
+
+
+class PhaseThreeManagerAndSessionTests(TestCase):
+    def test_doctor_active_manager_returns_only_activated_accounts(self):
+        active_user = User.objects.create_user(username="manager_active", is_active=True)
+        inactive_user = User.objects.create_user(username="manager_inactive", is_active=False)
+        active_doctor = Doctor.objects.create(
+            user=active_user, specialty="داخلی", medical_system_number="MGR-001"
+        )
+        Doctor.objects.create(
+            user=inactive_user, specialty="پوست", medical_system_number="MGR-002"
+        )
+
+        self.assertEqual(list(Doctor.objects.active()), [active_doctor])
+        self.assertEqual(Doctor.objects.active().with_profile().count(), 1)
+
+    def test_patient_manager_filters_by_user(self):
+        user = User.objects.create_user(username="manager_patient")
+        patient = Patient.objects.create(
+            user=user, national_id="1234567899", phone_number="09123456789"
+        )
+        self.assertEqual(Patient.objects.for_user(user).get(), patient)
+        self.assertEqual(Patient.objects.with_user().count(), 1)
+
+    def test_remember_me_sets_a_fourteen_day_session(self):
+        user = User.objects.create_user(
+            username="remember_user", password="Strong-Test-Password-2026"
+        )
+        response = self.client.post(
+            reverse("accounts:login"),
+            {
+                "username": "remember_user",
+                "password": "Strong-Test-Password-2026",
+                "remember_me": "on",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.session.get_expiry_age(), 60 * 60 * 24 * 14)
+
+    def test_default_login_session_expires_when_browser_closes(self):
+        User.objects.create_user(
+            username="temporary_session", password="Strong-Test-Password-2026"
+        )
+        self.client.post(
+            reverse("accounts:login"),
+            {
+                "username": "temporary_session",
+                "password": "Strong-Test-Password-2026",
+            },
+        )
+        self.assertTrue(self.client.session.get_expire_at_browser_close())
+
+    def test_inactive_session_is_logged_out_after_thirty_minutes(self):
+        from django.utils import timezone
+
+        user = User.objects.create_user(
+            username="idle_session", password="Strong-Test-Password-2026"
+        )
+        self.client.force_login(user)
+        session = self.client.session
+        session["last_activity"] = timezone.now().timestamp() - 31 * 60
+        session.save()
+
+        response = self.client.get(reverse("accounts:dashboard"))
+
+        self.assertRedirects(response, reverse("accounts:login"))
+        self.assertFalse(response.wsgi_request.user.is_authenticated)

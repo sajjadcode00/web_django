@@ -14,11 +14,8 @@ def patient_notification_summary(request):
     if user is None or not user.is_authenticated:
         return context
 
-    if Patient.objects.filter(user_id=user.pk).exists():
+    if Patient.objects.for_user(user).exists():
         context["show_patient_notifications"] = True
-        context["unread_notification_count"] = AppointmentNotification.objects.filter(
-            recipient_id=user.pk,
-            is_read=False,
-        ).count()
+        context["unread_notification_count"] = AppointmentNotification.objects.for_recipient(user).unread().count()
 
     return context

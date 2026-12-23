@@ -1,7 +1,7 @@
 {% extends 'accounts/base_auth.html' %}
 {% load static %}
 
-{% block title %}وضعیت نوبت | دکتریار{% endblock %}
+{% block title %}وضعیت نوبت | وب‌دکتر{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{% static 'bookings/css/booking.css' %}">
@@ -10,7 +10,7 @@
 {% block content %}
 <section class="booking-success-page" aria-labelledby="booking-success-title">
     <div class="booking-success-icon" aria-hidden="true">{% if appointment.status == 'CONFIRMED' %}✓{% elif appointment.status == 'REJECTED' %}×{% else %}✓{% endif %}</div>
-    <span class="booking-card-kicker">دکتریار</span>
+    <span class="booking-card-kicker">وب‌دکتر</span>
     {% if appointment.status == 'CONFIRMED' %}
         <h1 id="booking-success-title">نوبت شما تأیید شده است</h1>
         <p class="booking-success-intro">پزشک درخواست شما را پذیرفته است. در تاریخ و ساعت ثبت‌شده به کلینیک مراجعه کنید.</p>
